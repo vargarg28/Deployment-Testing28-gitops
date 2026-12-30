@@ -24,7 +24,7 @@ Label note: the template's Datree policy expects `environment` of `dev|test|prod
 | Policy gate required labels (`bc-gov-emerald` skill) | Pod labels `owner`, `environment` (`dev`/`test`/`prod`, from the env values) and `Internet-Ingress: DENY`; set `owner` in `values.yaml` |
 | Edge-terminated Routes need a frontend label or approval | Route carries `app.kubernetes.io/component: frontend` |
 
-Note: the template's `EmeraldDeploymentAnalysis.md` and the `bc-gov-devops` skill report that a Route with `dataclass-low` has no VIP on Emerald (observed 2026-02-23) and recommend `dataclass-medium`, with the pod `DataClass` label matching the annotation suffix (a mismatch is silently dropped by the SDN). This chart omits the AVI annotation for `Low` (matching the working test deployment). If a `Low` route does not respond, set `dataClass: Medium` in the values; the chart then sets both the label and the matching annotation.
+Note: the official Emerald guide (digital.gov.bc.ca, "Guide for Emerald teams", updated 2025-10-28) says a Route with no annotation defaults to Low with a private IP, and that `aviinfrasetting.ako.vmware.com/name` is only needed for `dataclass-medium|high|public`. This matches the chart (no annotation for `Low`) and your working test. The "`dataclass-low` has no VIP" remark in the template analysis and the `bc-gov-devops` skill (2026-02-23 observation) conflicts with it; if a `Low` route ever fails to respond, set `dataClass: Medium` in the values and the chart sets the label and the matching annotation together.
 
 Defaults: requests 50m/64Mi, limits 200m/128Mi, probes `GET /health/live` and `/health/ready` on 8080 (`/healthz` is also served), `imagePullPolicy: Always`, pull secret `artifactory-pull-secret`, Route edge TLS with HTTP→HTTPS redirect.
 
@@ -48,7 +48,7 @@ Not implemented (not needed for this small app): the `ag-helm` library chart, Pr
 
 - [ ] Artifactory repository path and a service account (approval via `#devops-artifactory`, `docker-local` repo created, service account added as Developer); the pull secret above must exist in each namespace
 - [ ] Argo CD AppProject name (`<ARGOCD_PROJECT>`), permission for it to read this repo, destination namespaces be808f-dev/test/prod
-- [ ] Forward proxy host(s) and port (`<PROXY_HOST>`, `<PROXY_PORT>`) and allowlist process
+- [ ] Forward proxy: the official guide documents the proxy URL, port 8080 and two proxy IPs, and says most pods inherit proxy settings automatically. Fill `<PROXY_HOST>`/`<PROXY_PORT>` from that guide only if the app needs egress; new destinations are requested in the Teams channel OpenShift-howto-emerald (FQDN only, up to a week)
 - [ ] Confirmation of the DataClass for this app and the matching AVI setting
 - [ ] Route hostname conventions / DNS for test and prod
 - [ ] Resource quota limits for test and prod
