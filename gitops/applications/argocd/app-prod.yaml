@@ -1,0 +1,22 @@
+# Argo CD Application for prod. Manual sync: a reviewed PR changes prod_values.yaml,
+# then an authorised user syncs. Replace <ARGOCD_PROJECT> with the assigned AppProject.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hello-world-app-prod
+spec:
+  project: <ARGOCD_PROJECT>
+  source:
+    repoURL: https://github.com/vargarg28/Deployment-Testing28-gitops.git
+    targetRevision: main
+    path: gitops/charts/app
+    helm:
+      releaseName: hello-world-app
+      valueFiles:
+        - ../../deploy/prod_values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: be808f-prod
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false

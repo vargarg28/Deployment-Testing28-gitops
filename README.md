@@ -1,92 +1,53 @@
 # OpenShift Deployment Testing
 
-Simple FastAPI application used to test deployment to OpenShift from a local development environment.
+Small FastAPI app used to validate the GitHub Actions → Artifactory → Argo CD → OpenShift Emerald deployment path.
 
-## Features
+## Endpoints
 
-- FastAPI backend
-- Simple HTML user interface
-- Button displays:
-  
-  > Hello World! Welcome to my simple app
+- `/` – HTML page with a "Hello World" button
+- `/healthz` – liveness/readiness probe (`{"status": "ok"}`)
 
-- Containerized using a Containerfile
-- CI validation through GitHub Actions
-
-## Tech Stack
-
-- Python
-- FastAPI
-- Jinja2
-- Podman
-- OpenShift
-- GitHub Actions
-
-## Running Locally
-
-Install dependencies:
+## Run locally
 
 ```bash
 pip install -r requirements.txt
+uvicorn app:app --reload          # http://localhost:8000
 ```
 
-Start the application:
+## Container
 
 ```bash
-uvicorn app:app --reload
+podman build -f Containerfile -t hello-world-app .
+podman run -p 8080:8080 hello-world-app    # http://localhost:8080
 ```
 
-Open:
+The image runs as a non-root user (UID 1001, group 0) on port 8080.
+
+## Repository layout
 
 ```text
-http://localhost:8000
+app.py, templates/, requirements.txt   Application
+Containerfile, .containerignore        Image build
+gitops/charts/app/                     Helm chart (Deployment, Service, Route, NetworkPolicies, ConfigMap, Secret, SA, HPA)
+gitops/deploy/{dev,test,prod}_values.yaml   Per-environment values
+gitops/applications/argocd/            Argo CD Application manifests (dev/test/prod)
+.github/workflows/                     build-and-push, secrets-scan, codeql, dependency-review
+docs/deployment.md                     Deployment flow, network policy, platform-team checklist
 ```
 
-## Container Build
+## Deployment flow
 
-Build the container image:
+```text
+push to main → GitHub Actions: build → Trivy scan → push to Artifactory → bump gitops/deploy/dev_values.yaml
+             → shared Argo CD syncs gitops/charts/app to be808f-dev
+```
+
+GitHub Actions never connects to the cluster. See [docs/deployment.md](docs/deployment.md) for details,
+placeholders (`<ARTIFACTORY_REPO>`, `<ARGOCD_PROJECT>`, `<PROXY_HOST>`, `<PROXY_PORT>`) and what is still needed from the platform team.
+
+## Validate the chart
 
 ```bash
-podman build -t hello-world-app .
+helm lint gitops/charts/app -f gitops/deploy/dev_values.yaml
+helm template hello-world-app gitops/charts/app -f gitops/deploy/dev_values.yaml
 ```
-
-Run the container:
-
-```bash
-podman run -p 8080:8080 hello-world-app
-```
-
-Open:
-
-```text
-http://localhost:8080
-```
-
-## CI Pipeline
-
-The GitHub Actions workflow performs the following checks:
-
-- Installs Python dependencies
-- Verifies the FastAPI application loads successfully
-- Builds the container image
-
-## Deployment Goal
-
-Validate the complete deployment workflow:
-
-```text
-Local Development
-        ↓
-      GitHub
-        ↓
- GitHub Actions
-        ↓
-    OpenShift
-```
-
-## Future Enhancements
-
-- Deploy to OpenShift Dev environment
-- Add automated testing
-- Add deployment automation
-- Introduce Dev → Test → Prod promotion workflow

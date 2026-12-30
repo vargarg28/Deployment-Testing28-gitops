@@ -1,0 +1,6 @@
+# Dev overrides. CI updates image.tag with the short git SHA on each build.
+environment: dev
+replicaCount: 1
+dataClass: Low
+image:
+  tag: "latest"

@@ -1,0 +1,88 @@
+name: Build and Push
+
+# Builds, scans and pushes the image to Artifactory. Never talks to the cluster:
+# Argo CD syncs gitops/ from this repo.
+#
+# Required repository secrets: ARTIFACTORY_USERNAME, ARTIFACTORY_PASSWORD
+# Required repository variable: ARTIFACTORY_REPO (the <ARTIFACTORY_REPO> path, e.g. <license>-docker-local)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["gitops/deploy/**", "docs/**", "**.md"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: artifacts.developer.gov.bc.ca
+  IMAGE_NAME: hello-world-app
+
+jobs:
+  build:
+    name: Build, scan, push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and verify app loads
+        run: |
+          pip install -r requirements.txt
+          python -c "from app import app"
+
+      - name: Compute image reference
+        id: meta
+        run: |
+          TAG="$(git rev-parse --short HEAD)"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "ref=${REGISTRY}/${{ vars.ARTIFACTORY_REPO }}/${IMAGE_NAME}:${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: docker build -f Containerfile -t "${{ steps.meta.outputs.ref }}" .
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.ref }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to Artifactory
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.ARTIFACTORY_USERNAME }}
+          password: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+      - name: Push image
+        if: github.event_name != 'pull_request'
+        run: docker push "${{ steps.meta.outputs.ref }}"
+
+      # Git-only GitOps update: Argo CD picks up the new tag for dev.
+      - name: Bump dev image tag
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+          yq -i '.image.tag = "${{ steps.meta.outputs.tag }}"' gitops/deploy/dev_values.yaml
+          yq -i '.image.repository = "${{ env.REGISTRY }}/${{ vars.ARTIFACTORY_REPO }}/${{ env.IMAGE_NAME }}"' gitops/deploy/dev_values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add gitops/deploy/dev_values.yaml
+          git diff --staged --quiet || git commit -m "chore: bump dev image tag to ${{ steps.meta.outputs.tag }}"
+          git push

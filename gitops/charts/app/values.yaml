@@ -1,0 +1,56 @@
+environment: dev
+
+replicaCount: 1
+
+image:
+  repository: artifacts.developer.gov.bc.ca/<ARTIFACTORY_REPO>/hello-world-app
+  tag: "latest"          # CI updates this to the git SHA
+  pullPolicy: IfNotPresent
+  pullSecrets: []        # e.g. [{name: artifactory-pull-secret}] if Artifactory is not anonymous
+
+# Emerald data classification: Low | Medium | High
+dataClass: Low
+
+service:
+  port: 8080
+
+route:
+  enabled: true
+  host: ""               # empty = cluster-generated host
+  annotations: {}        # AVI annotation is added automatically when dataClass != Low (override via aviInfraSetting)
+  aviInfraSetting: ""    # dataclass-medium | dataclass-high | dataclass-public; derived from dataClass if empty
+
+probes:
+  path: /healthz
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+config: {}               # non-secret env vars, e.g. LOG_LEVEL: info
+
+secret:
+  enabled: false         # create no Secret by default; never commit secret values
+  data: {}
+
+serviceAccount:
+  create: true
+  name: ""
+
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+
+networkPolicy:
+  ingressNamespace: openshift-ingress
+  # Outbound access to the forward proxy. Platform default-deny only allows DNS, registry and API server.
+  egressProxy:
+    enabled: false
+    cidr: "<PROXY_HOST>/32"   # replace with proxy IP/CIDR from the platform team
+    port: "<PROXY_PORT>"

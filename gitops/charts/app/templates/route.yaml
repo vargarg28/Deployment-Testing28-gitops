@@ -1,0 +1,33 @@
+{{- if .Values.route.enabled }}
+{{- $avi := .Values.route.aviInfraSetting }}
+{{- if and (not $avi) (ne .Values.dataClass "Low") }}
+{{- $avi = printf "dataclass-%s" (lower .Values.dataClass) }}
+{{- end }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "app.fullname" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+  {{- if or $avi .Values.route.annotations }}
+  annotations:
+    {{- if $avi }}
+    aviinfrasetting.ako.vmware.com/name: {{ $avi | quote }}
+    {{- end }}
+    {{- with .Values.route.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  {{- with .Values.route.host }}
+  host: {{ . }}
+  {{- end }}
+  to:
+    kind: Service
+    name: {{ include "app.fullname" . }}
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}

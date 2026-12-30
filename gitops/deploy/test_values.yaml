@@ -1,0 +1,6 @@
+# Test overrides. Promote by PR: copy the validated tag from dev.
+environment: test
+replicaCount: 1
+dataClass: Low
+image:
+  tag: "latest"
