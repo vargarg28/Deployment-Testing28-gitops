@@ -16,6 +16,9 @@ spec:
       labels:
         {{- include "app.selectorLabels" . | nindent 8 }}
         DataClass: {{ .Values.dataClass | quote }}
+        Internet-Ingress: {{ .Values.internetIngress | quote }}
+        owner: {{ .Values.owner | quote }}
+        environment: {{ get (dict "dev" "development" "test" "test" "prod" "production") .Values.environment | default .Values.environment | quote }}
       {{- if .Values.config }}
       annotations:
         checksum/config: {{ toYaml .Values.config | sha256sum }}

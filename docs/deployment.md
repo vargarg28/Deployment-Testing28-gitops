@@ -16,6 +16,10 @@
 | Non-Low routes need AVI annotation | Route gets `aviinfrasetting.ako.vmware.com/name: dataclass-<medium\|high>` automatically |
 | No direct internet egress | Enable `networkPolicy.egressProxy` with `<PROXY_HOST>`/`<PROXY_PORT>`; app must use the proxy (e.g. `HTTPS_PROXY` via `config`) |
 | Restricted SCC | Non-root, no privilege escalation, drop ALL caps, seccomp RuntimeDefault |
+| Policy gate required labels (`bc-gov-emerald` skill) | Pod labels `owner`, `environment` (development/test/production, derived from env) and `Internet-Ingress: DENY`; set `owner` in `values.yaml` |
+| Edge-terminated Routes need a frontend label or approval | Route carries `app.kubernetes.io/component: frontend` |
+
+Note: the Emerald skill says a Route with `dataclass-low` has no VIP. This chart omits the AVI annotation for `Low` (matching the working test deployment). If a `Low` route does not respond, switch `dataClass` to `Medium`.
 
 Defaults: requests 50m/64Mi, limits 200m/128Mi, probes `GET /healthz` on 8080, Route edge TLS with HTTP→HTTPS redirect.
 

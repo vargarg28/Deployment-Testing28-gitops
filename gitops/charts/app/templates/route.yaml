@@ -9,6 +9,7 @@ metadata:
   name: {{ include "app.fullname" . }}
   labels:
     {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
   {{- if or $avi .Values.route.annotations }}
   annotations:
     {{- if $avi }}

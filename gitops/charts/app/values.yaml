@@ -11,6 +11,10 @@ image:
 # Emerald data classification: Low | Medium | High
 dataClass: Low
 
+# Required pod labels enforced by the Emerald policy gate
+owner: REPLACE_ME          # team name or ticket reference (valid label value)
+internetIngress: DENY      # DENY for internal services, ALLOW only for public-VIP routes
+
 service:
   port: 8080
 
