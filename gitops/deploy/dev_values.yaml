@@ -3,4 +3,4 @@ environment: dev
 replicaCount: 1
 dataClass: Low
 image:
-  tag: "latest"
+  tag: "REPLACE_WITH_TAG"   # set by CI (short SHA or semver); never latest

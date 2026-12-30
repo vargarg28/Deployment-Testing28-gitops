@@ -5,7 +5,7 @@ Small FastAPI app used to validate the GitHub Actions → Artifactory → Argo C
 ## Endpoints
 
 - `/` – HTML page with a "Hello World" button
-- `/healthz` – liveness/readiness probe (`{"status": "ok"}`)
+- `/health/live`, `/health/ready` (and `/healthz`) – probe endpoints (`{"status": "ok"}`)
 
 ## Run locally
 

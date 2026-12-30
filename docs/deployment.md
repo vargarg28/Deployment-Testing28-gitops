@@ -5,7 +5,7 @@
 1. Push to `main` runs `.github/workflows/build-and-push.yml`: builds the image, Trivy scan (fails on fixable HIGH/CRITICAL), pushes `artifacts.developer.gov.bc.ca/<ARTIFACTORY_REPO>/hello-world-app:<short-sha>`.
 2. The workflow commits the new tag to `gitops/deploy/dev_values.yaml` (git only; GitHub Actions cannot reach the cluster API).
 3. Shared Argo CD syncs `gitops/charts/app` with `gitops/deploy/<env>_values.yaml` into `be808f-<env>`.
-4. Test promotion: open a PR copying the validated tag into `test_values.yaml`.
+4. Test promotion: open a PR copying the validated tag into `test_values.yaml`, merge, then manually sync the test Application (manual sync is an ISB requirement for test and prod; only dev auto-syncs).
 5. Prod: push a semver tag (e.g. `v1.0.0`). The workflow builds the image with that tag and opens a PR updating `prod_values.yaml`. A reviewer merges it, then syncs the prod Application (manual sync). Enable branch protection on `main` and the repo setting "Allow GitHub Actions to create and approve pull requests".
 
 Deviation from the ISB template: the template uses `develop`/`test`/`main` branches with separate image tags per branch. This small app uses `main` for dev, a PR for test, and a semver tag for prod. The Datree check (`policy-enforcement.yaml`) renders all three environments on every PR.
@@ -24,9 +24,19 @@ Label note: the template's Datree policy expects `environment` of `dev|test|prod
 | Policy gate required labels (`bc-gov-emerald` skill) | Pod labels `owner`, `environment` (`dev`/`test`/`prod`, from the env values) and `Internet-Ingress: DENY`; set `owner` in `values.yaml` |
 | Edge-terminated Routes need a frontend label or approval | Route carries `app.kubernetes.io/component: frontend` |
 
-Note: the Emerald skill says a Route with `dataclass-low` has no VIP. This chart omits the AVI annotation for `Low` (matching the working test deployment). If a `Low` route does not respond, switch `dataClass` to `Medium`.
+Note: the template's `EmeraldDeploymentAnalysis.md` and the `bc-gov-devops` skill report that a Route with `dataclass-low` has no VIP on Emerald (observed 2026-02-23) and recommend `dataclass-medium`, with the pod `DataClass` label matching the annotation suffix (a mismatch is silently dropped by the SDN). This chart omits the AVI annotation for `Low` (matching the working test deployment). If a `Low` route does not respond, set `dataClass: Medium` in the values; the chart then sets both the label and the matching annotation.
 
-Defaults: requests 50m/64Mi, limits 200m/128Mi, probes `GET /healthz` on 8080, Route edge TLS with HTTP→HTTPS redirect.
+Defaults: requests 50m/64Mi, limits 200m/128Mi, probes `GET /health/live` and `/health/ready` on 8080 (`/healthz` is also served), `imagePullPolicy: Always`, pull secret `artifactory-pull-secret`, Route edge TLS with HTTP→HTTPS redirect.
+
+Create the pull secret once per namespace (never commit it):
+
+```
+oc -n be808f-<env> create secret docker-registry artifactory-pull-secret \
+  --docker-server=artifacts.developer.gov.bc.ca \
+  --docker-username=<ARTIFACTORY_USERNAME> --docker-password=<ARTIFACTORY_PASSWORD>
+```
+
+Not implemented (not needed for this small app): the `ag-helm` library chart, PriorityClass (Polaris check), Vault/External Secrets (the chart's Secret is optional and shape-only), the Copilot review workflow.
 
 ## GitHub configuration needed
 
@@ -36,7 +46,7 @@ Defaults: requests 50m/64Mi, limits 200m/128Mi, probes `GET /healthz` on 8080, R
 
 ## Still needed from the platform team
 
-- [ ] Artifactory repository path and a service account (and whether an image pull secret is required in the cluster)
+- [ ] Artifactory repository path and a service account (approval via `#devops-artifactory`, `docker-local` repo created, service account added as Developer); the pull secret above must exist in each namespace
 - [ ] Argo CD AppProject name (`<ARGOCD_PROJECT>`), permission for it to read this repo, destination namespaces be808f-dev/test/prod
 - [ ] Forward proxy host(s) and port (`<PROXY_HOST>`, `<PROXY_PORT>`) and allowlist process
 - [ ] Confirmation of the DataClass for this app and the matching AVI setting

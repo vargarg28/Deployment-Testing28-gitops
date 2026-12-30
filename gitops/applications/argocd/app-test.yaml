@@ -1,4 +1,4 @@
-# Argo CD Application for test. Replace <ARGOCD_PROJECT> with the assigned AppProject.
+# Argo CD Application for test. Manual sync (ISB requirement). Replace <ARGOCD_PROJECT> with the assigned AppProject.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -17,6 +17,5 @@ spec:
     server: https://kubernetes.default.svc
     namespace: be808f-test
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false

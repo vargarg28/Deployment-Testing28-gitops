@@ -4,9 +4,10 @@ replicaCount: 1
 
 image:
   repository: artifacts.developer.gov.bc.ca/<ARTIFACTORY_REPO>/hello-world-app
-  tag: "latest"          # CI updates this to the git SHA
-  pullPolicy: IfNotPresent
-  pullSecrets: []        # e.g. [{name: artifactory-pull-secret}] if Artifactory is not anonymous
+  tag: "REPLACE_WITH_TAG"   # set by CI (short SHA or semver); never latest
+  pullPolicy: Always
+  pullSecrets:             # created per namespace, see docs/deployment.md
+    - name: artifactory-pull-secret
 
 # Emerald data classification: Low | Medium | High
 dataClass: Low
@@ -25,7 +26,8 @@ route:
   aviInfraSetting: ""    # dataclass-medium | dataclass-high | dataclass-public; derived from dataClass if empty
 
 probes:
-  path: /healthz
+  livenessPath: /health/live
+  readinessPath: /health/ready
 
 resources:
   requests:

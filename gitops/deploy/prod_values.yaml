@@ -3,7 +3,7 @@ environment: prod
 replicaCount: 2
 dataClass: Low
 image:
-  tag: "latest"
+  tag: "REPLACE_WITH_TAG"   # set by CI (short SHA or semver); never latest
 hpa:
   enabled: true
   minReplicas: 2

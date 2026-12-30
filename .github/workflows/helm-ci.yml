@@ -1,0 +1,37 @@
+name: CI - Helm Lint and Template
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'gitops/charts/**'
+      - 'gitops/deploy/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'gitops/charts/**'
+      - 'gitops/deploy/**'
+
+permissions:
+  contents: read
+
+jobs:
+  helm-lint:
+    name: Lint and template Helm chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.14.4
+
+      - name: Lint and template all environments
+        run: |
+          helm lint gitops/charts/app
+          for env in dev test prod; do
+            helm lint gitops/charts/app --values gitops/deploy/${env}_values.yaml
+            helm template hello-world-app gitops/charts/app \
+              --namespace be808f-${env} \
+              --values gitops/deploy/${env}_values.yaml > /dev/null
+          done
