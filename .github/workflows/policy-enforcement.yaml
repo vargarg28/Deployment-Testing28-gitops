@@ -22,7 +22,7 @@ jobs:
 
       - name: Install Datree plugin
         run: |
-          helm plugin install https://github.com/datreeio/helm-datree
+          helm plugin install https://github.com/datreeio/helm-datree --verify=false
           helm datree config set offline local
 
       - name: Policy enforcement (dev, test, prod)
