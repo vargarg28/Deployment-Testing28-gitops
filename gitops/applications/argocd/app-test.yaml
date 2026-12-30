@@ -1,10 +1,10 @@
-# Argo CD Application for test. Manual sync (ISB requirement). Replace <ARGOCD_PROJECT> with the assigned AppProject.
+# Argo CD Application for test. Manual sync (ISB requirement). Replace be808f-nonprod with the assigned AppProject.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: hello-world-app-test
 spec:
-  project: <ARGOCD_PROJECT>
+  project: be808f-nonprod
   source:
     repoURL: https://github.com/vargarg28/Deployment-Testing28-gitops.git
     targetRevision: main

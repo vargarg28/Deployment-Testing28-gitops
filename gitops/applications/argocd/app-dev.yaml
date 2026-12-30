@@ -1,11 +1,11 @@
 # Argo CD Application for dev. Applied/managed by the shared Argo CD instance.
-# Replace <ARGOCD_PROJECT> with the AppProject assigned by the platform team.
+# Replace be808f-nonprod with the AppProject assigned by the platform team.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: hello-world-app-dev
 spec:
-  project: <ARGOCD_PROJECT>
+  project: be808f-nonprod
   source:
     repoURL: https://github.com/vargarg28/Deployment-Testing28-gitops.git
     targetRevision: main

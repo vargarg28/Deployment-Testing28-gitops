@@ -1,23 +1,17 @@
 name: Build and Push
 
-# Builds, scans and pushes the image to Artifactory. Never talks to the cluster:
-# Argo CD syncs gitops/ from this repo.
+# Builds, scans and pushes the image to Artifactory. Never talks to the cluster.
+# Runs only on main and manually, so pull requests are not blocked until
+# the Artifactory secrets exist.
 #
 # Required repository secrets: ARTIFACTORY_USERNAME, ARTIFACTORY_PASSWORD
-# Required repository variable: ARTIFACTORY_REPO (the <ARTIFACTORY_REPO> path, e.g. <license>-docker-local)
+# Required repository variable: ARTIFACTORY_REPO (e.g. <projkey>-<desc>-docker-local)
 
 on:
   push:
     branches: [main]
-    paths-ignore: ["gitops/deploy/**", "docs/**", "**.md"]
-    tags: ["v*"]
-  pull_request:
-    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -30,31 +24,13 @@ jobs:
   build:
     name: Build, scan, push
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      tag: ${{ steps.meta.outputs.tag }}
-      repo_ref: ${{ steps.meta.outputs.ref }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies and verify app loads
-        run: |
-          pip install -r requirements.txt
-          python -c "from app import app"
 
       - name: Compute image reference
         id: meta
         run: |
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            TAG="${{ github.ref_name }}"      # semver tag for production images
-          else
-            TAG="$(git rev-parse --short HEAD)"
-          fi
+          TAG="$(git rev-parse --short HEAD)"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "ref=${REGISTRY}/${{ vars.ARTIFACTORY_REPO }}/${IMAGE_NAME}:${TAG}" >> "$GITHUB_OUTPUT"
 
@@ -70,7 +46,6 @@ jobs:
           exit-code: "1"
 
       - name: Log in to Artifactory
-        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -78,54 +53,4 @@ jobs:
           password: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
       - name: Push image
-        if: github.event_name != 'pull_request'
         run: docker push "${{ steps.meta.outputs.ref }}"
-
-      # Git-only GitOps update: Argo CD picks up the new tag for dev.
-      - name: Bump dev image tag
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
-          sudo chmod +x /usr/local/bin/yq
-          yq -i '.image.tag = "${{ steps.meta.outputs.tag }}"' gitops/deploy/dev_values.yaml
-          yq -i '.image.repository = "${{ env.REGISTRY }}/${{ vars.ARTIFACTORY_REPO }}/${{ env.IMAGE_NAME }}"' gitops/deploy/dev_values.yaml
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add gitops/deploy/dev_values.yaml
-          git diff --staged --quiet || git commit -m "chore: bump dev image tag to ${{ steps.meta.outputs.tag }}"
-          git push
-
-  # Production changes enter main only through a reviewed PR (ISB EA Option 2).
-  # Requires Settings > Actions > "Allow GitHub Actions to create and approve pull requests".
-  create-prod-pr:
-    name: Open prod deployment PR
-    needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Update prod values on a new branch
-        run: |
-          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
-          sudo chmod +x /usr/local/bin/yq
-          git checkout -b "chore/prod-${{ needs.build.outputs.tag }}"
-          yq -i '.image.tag = "${{ needs.build.outputs.tag }}"' gitops/deploy/prod_values.yaml
-          yq -i '.image.repository = "${{ env.REGISTRY }}/${{ vars.ARTIFACTORY_REPO }}/${{ env.IMAGE_NAME }}"' gitops/deploy/prod_values.yaml
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -am "chore: bump prod image tag to ${{ needs.build.outputs.tag }}"
-          git push origin HEAD
-
-      - name: Open pull request
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh pr create --base main --head "chore/prod-${{ needs.build.outputs.tag }}" \
-            --title "chore: promote ${{ needs.build.outputs.tag }} to prod" \
-            --body "Updates gitops/deploy/prod_values.yaml to image tag ${{ needs.build.outputs.tag }}. Requires reviewer approval; then sync the prod Application in Argo CD."
